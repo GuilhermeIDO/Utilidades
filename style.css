@@ -111,3 +111,6 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 #teste .main{background:#fff}
 .empty button{margin-top:18px}
 @media(max-width:600px){#teste p{flex-basis:100%}#teste button{flex:1}}
+#sair{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:#1c1533cc}
+#sair>div{width:100%;max-width:400px;padding:22px;border-radius:18px;background:var(--bg)}
+#sair h2{margin:0 0 8px}#sair .linha{margin-top:20px}#sair button{min-height:52px;padding:0 10px}

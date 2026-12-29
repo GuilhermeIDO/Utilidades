@@ -57,6 +57,57 @@ let produtos = [], pronto = false, copia = null;
 let filtro = null, busca = '', limite = 120;   // filtro: null | 'nf' | 'c:<categoria normalizada>'
 let rasc = null, salvando = false, aberto = null;
 
+/* ---------- Tecla voltar ----------
+   Cada passo vira uma entrada no histórico: {t: 'app', f: filtro, b: busca, n: limite, y: rolagem, d: janela aberta}.
+   Embaixo de tudo fica {t: 'sair'}: chegar nela pela tecla voltar mostra a pergunta de fechar.          */
+const JANELAS = ['ver', 'form', 'grupo', 'cop'];
+const inicio = () => ({t: 'app', f: null, b: '', n: 120, y: 0, d: null});
+const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const renomes = new Map();   // categoria renomeada: o passo antigo passa a apontar para o nome novo
+function base() {
+  if (history.state?.t === 'app') return;
+  history.replaceState({t: 'sair'}, ''); history.pushState(inicio(), '');
+}
+// O navegador só respeita passos criados depois de um toque; por isso a base nasce no primeiro.
+for (const ev of ['pointerup', 'click', 'keydown']) addEventListener(ev, () => { if ($('sair').hidden) base(); }, true);
+function passo(muda) {
+  base(); const a = history.state, n = {...a, d: null, ...muda};
+  if (igual([a.f, a.b, a.d], [n.f, n.b, n.d])) return;
+  history.replaceState({...a, y: scrollY, n: limite}, ''); history.pushState(n, '');
+}
+function aplicar(s) {
+  const quer = s?.t === 'app' ? s.d : null;
+  for (const j of JANELAS) if ($(j).open && j !== quer?.k) $(j).close();
+  if (s?.t !== 'app') { perguntarSair(); return; }
+  fecharPergunta();
+  filtro = s.f; for (let i = 0; i < 20 && renomes.has(filtro) && !produtos.some(p => 'c:' + norm(p.categoria) === filtro); i++) filtro = renomes.get(filtro);
+  busca = $('busca').value = s.b; limite = s.n; listar(); mostrarFiltro(); mostrarRascunho(); scrollTo(0, s.y);
+  if (!quer || $(quer.k).open) return;
+  if (quer.k === 'ver') ver(quer.id);
+  else if (quer.k === 'form') { if (rasc) { abrirForm(); mostrarRascunho(); } }
+  else if (quer.k === 'grupo') { if (!rasc && produtos.some(p => norm(p.categoria) === norm(quer.cat))) grupo(quer.cat, quer.mod ?? undefined); }
+  else abrirCopias();
+}
+function mostrarFiltro() { const f = $('filtros'), b = f.querySelector('[aria-pressed=true]'); if (b) f.scrollLeft = b.offsetLeft - f.offsetLeft - 40; }
+history.scrollRestoration = 'manual';
+addEventListener('popstate', e => aplicar(e.state));
+// Janela fechada por botão ou pelo próprio celular: tira o passo dela do histórico.
+for (const j of JANELAS) $(j).addEventListener('close', () => { if (history.state?.d?.k === j && !$(j).open) history.back(); });
+const resto = () => [...document.body.children].filter(e => e.id !== 'sair' && e.id !== 'aviso' && e.tagName !== 'SCRIPT');
+function perguntarSair() {
+  $('sair-p').textContent = rasc ? 'O produto que você não terminou fica guardado como rascunho.' : 'Os produtos salvos continuam guardados.';
+  filtro = null; busca = $('busca').value = ''; limite = 120; listar(); mostrarFiltro(); mostrarRascunho(); scrollTo(0, 0);
+  $('sair').hidden = false; for (const e of resto()) e.inert = true; $('sair-nao').focus();
+}
+function fecharPergunta() { if ($('sair').hidden) return; $('sair').hidden = true; for (const e of resto()) e.inert = false; }
+$('sair-nao').onclick = () => { fecharPergunta(); base(); };
+$('sair-sim').onclick = () => {
+  window.close(); history.back();
+  // Alguns celulares não deixam um site fechar a si mesmo.
+  setTimeout(() => { $('sair-p').textContent = 'Aperte voltar mais uma vez para fechar.'; }, 500);
+};
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sair').hidden) $('sair-nao').click(); });
+
 const ordenar = () => produtos.sort((a, b) => a.criado < b.criado ? 1 : -1);
 async function carregar() {
   produtos = await tx('produtos', 'readonly', s => s('produtos').getAll()); ordenar(); pronto = true; listar();
@@ -120,6 +171,7 @@ const guardar = () => { clearTimeout(tGuarda); tGuarda = setTimeout(() => {
 const mexeu = () => { rasc.mexido = true; erroForm(''); guardar(); };
 const erroForm = t => { $('form-e').hidden = !t; $('form-e').textContent = t; };
 function abrirForm() {
+  passo({d: {k: 'form'}});
   $('form-t').textContent = rasc.novo ? 'Novo produto' : 'Editar produto';
   $('proximo').hidden = !rasc.novo;
   for (const c of CAMPOS) $(c).value = rasc[c];
@@ -228,7 +280,7 @@ function listar() {
   if (!pronto) return;
   const nCat = conta(produtos.map(p => p.categoria)).sort((a, b) => cmp(a.nome, b.nome)), semNota = produtos.filter(p => !p.nf).length;
   if (filtro === 'nf' ? !semNota : filtro && !nCat.some(c => 'c:' + c.k === filtro)) filtro = null;
-  const chip = (v, nome, n) => h('button', {ariaPressed: String(filtro === v), onclick: () => { filtro = v; limite = 120; listar(); }}, nome, h('small', {}, String(n)));
+  const chip = (v, nome, n) => h('button', {ariaPressed: String(filtro === v), onclick: () => { if (filtro === v) return; passo({f: v, n: 120}); filtro = v; limite = 120; listar(); scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); }}, nome, h('small', {}, String(n)));
   const rolagem = $('filtros').scrollLeft;
   $('filtros').hidden = !produtos.length;
   $('filtros').replaceChildren(...[chip(null, 'Todos', produtos.length), semNota && chip('nf', 'Sem nota', semNota), ...nCat.map(c => chip('c:' + c.k, c.nome, c.n))].filter(Boolean));
@@ -259,7 +311,11 @@ function listar() {
   if (vis.length > limite) out.push(h('button', {className: 'more', onclick: () => { limite += 120; listar(); }}, `Mostrar mais (${vis.length - limite})`));
   L.replaceChildren(...out);
 }
-$('busca').oninput = e => { busca = e.target.value; limite = 120; listar(); };
+$('busca').oninput = e => {
+  const antes = busca; busca = e.target.value; limite = 120; base();
+  if (!antes && busca) passo({b: busca, n: 120}); else history.replaceState({...history.state, b: busca, n: 120}, '');   // a busca inteira conta como um passo
+  listar();
+};
 
 /* ---------- Editar ou excluir categoria e modelo ---------- */
 function grupo(cat, mod) {
@@ -276,7 +332,7 @@ function grupo(cat, mod) {
     const agora = new Date().toISOString(), novos = itens.map(p => ({...p, [campo]: v, alterado: agora}));
     await tx('produtos', 'readwrite', s => { for (const p of novos) s('produtos').put(p); });
     const m = new Map(novos.map(p => [p.id, p])); produtos = produtos.map(p => m.get(p.id) || p); mudou();
-    if (ehCat && filtro === 'c:' + norm(cat)) filtro = 'c:' + norm(v);
+    if (ehCat && norm(cat) !== norm(v)) { renomes.set('c:' + norm(cat), 'c:' + norm(v)); renomes.delete('c:' + norm(v)); if (filtro === 'c:' + norm(cat)) filtro = 'c:' + norm(v); }
     $('grupo').close(); listar();
   };
   const tentar = fn => async () => { try { await fn(); } catch (e) { avisar(motivo(e)); } };
@@ -290,7 +346,8 @@ function grupo(cat, mod) {
     h('button', {onclick: pe}, 'Cancelar'),
     !ehCat && mod && h('button', {onclick: tentar(async () => { await mudar('modelo', ''); avisar('Modelo removido. Os produtos continuam.'); })}, 'Tirar só o modelo'),
     h('button', {className: 'perigo', onclick: tentar(async () => { await excluir(itens); $('grupo').close(); avisar(nProd(itens.length) + (itens.length === 1 ? ' excluído' : ' excluídos')); })}, `Excluir ${nProd(itens.length)}`)].filter(Boolean));
-  pe(); $('grupo').showModal();
+  passo({d: {k: 'grupo', cat, mod: ehCat ? null : mod}});
+  pe(); if (!$('grupo').open) $('grupo').showModal();
 }
 $('grupo-x').onclick = () => $('grupo').close();
 
@@ -298,7 +355,7 @@ $('grupo-x').onclick = () => $('grupo').close();
 function ver(id) {
   const p = produtos.find(q => q.id === id);
   if (!p) { if ($('ver').open) $('ver').close(); return; }
-  aberto = id;
+  aberto = id; passo({d: {k: 'ver', id}});
   $('ver-t').textContent = p.modelo || p.categoria;
   const n = p.fotos.length;
   const fita = h('div', {className: 'show', tabIndex: 0, ariaLabel: 'Fotos'}, ...p.fotos.map((f, i) => imgFoto(f, `Foto ${i + 1} de ${n}`)));
@@ -324,6 +381,7 @@ $('ver-x').onclick = () => $('ver').close();
 $('ver').onclose = () => { aberto = null; soltarUrls(); };
 function editar(p) {
   $('ver').close();
+  if (rasc?.id === p.id) { abrirForm(); return; }
   if (rasc) { avisar('Antes, continue ou descarte o produto que não foi salvo.'); scrollTo(0, 0); return; }
   novo({id: p.id, novo: false, criado: p.criado, categoria: p.categoria, modelo: p.modelo, nf: p.nf, obs: p.obs, fotos: [...p.fotos]}); abrirForm();
 }
@@ -351,6 +409,7 @@ $('cop-salvar').onclick = () => { baixar(arquivo, arquivo.name); feito(); avisar
 $('cop-enviar').onclick = async () => { try { await navigator.share({files: [arquivo]}); feito(); } catch (e) { if (e?.name !== 'AbortError') avisar('Não deu para enviar. Use Salvar no celular e mande o arquivo.'); } };
 const textoCopia = () => $('cop-ultima').textContent = copia ? 'Última cópia: ' + dataHora(copia.quando) + '.' : 'Nenhuma cópia feita ainda.';
 async function abrirCopias() {
+  passo({d: {k: 'cop'}});
   arquivo = null; $('cop-f').hidden = true; textoCopia();
   $('cop-zip').disabled = $('cop-csv').disabled = !produtos.length;
   if (!$('cop').open) $('cop').showModal();
@@ -462,6 +521,7 @@ if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListene
     copia = await tx('meta', 'readonly', s => s('meta').get('copia')) || null;
     if (r && !rasc) { rasc = r; mostrarRascunho(); }
     await carregar();
+    if (history.state?.t === 'app') aplicar(history.state); else history.replaceState({t: 'sair'}, '');
   } catch {
     $('barra').hidden = true; $('recado').hidden = false;
     $('recado').textContent = 'Este navegador não deixou guardar dados. Saia da janela anônima ou abra o link no Chrome (Android) ou no Safari (iPhone).';
