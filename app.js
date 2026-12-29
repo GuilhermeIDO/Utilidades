@@ -1,5 +1,7 @@
 'use strict';
 {
+// ?teste abre o mesmo app com outro banco de dados e produtos de exemplo.
+const TESTE = new URLSearchParams(location.search).has('teste'), APP = TESTE ? 'fotos-de-produtos-teste' : 'fotos-de-produtos';
 const $ = id => document.getElementById(id);
 // Cria elementos sempre com texto puro (nunca HTML vindo dos dados).
 const h = (tag, props = {}, ...kids) => {
@@ -31,7 +33,7 @@ const avisar = t => {
    meta:     'rascunho', 'copia'                                             */
 let banco;
 const abrirBanco = () => banco ||= new Promise((ok, no) => {
-  const r = indexedDB.open('fotos-de-produtos', 1);
+  const r = indexedDB.open(APP, 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('produtos', {keyPath: 'id'}); r.result.createObjectStore('fotos'); r.result.createObjectStore('meta'); };
   r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { r.result.close(); banco = null; }; ok(r.result); };
   r.onerror = () => { banco = null; no(r.error); };
@@ -46,7 +48,7 @@ const tx = async (lojas, modo, fn) => {
   });
 };
 const lerFoto = id => tx('fotos', 'readonly', s => s('fotos').get(id));
-const canal = window.BroadcastChannel ? new BroadcastChannel('produtos') : null;
+const canal = window.BroadcastChannel ? new BroadcastChannel(APP) : null;
 const mudou = () => canal?.postMessage(1);
 const motivo = e => /quota/i.test(e?.name + e?.message) ? 'O celular está sem espaço. Libere espaço e tente de novo.' : 'Não foi possível gravar no celular. Tente de novo.';
 
@@ -215,12 +217,12 @@ function bloco(p) {
   if (v?.vale === p.alterado) return v.el;
   if (v?.url) URL.revokeObjectURL(v.url);
   const url = p.capa ? urlBuf(p.capa) : '';
-  const pic = h('span', {className: 'pic'}, 'Sem foto', url && h('img', {src: url, alt: '', loading: 'lazy', decoding: 'async'}), p.fotos.length > 1 && h('b', {}, String(p.fotos.length)));
+  const pic = h('span', {className: 'pic'}, !url && 'Sem foto', url && h('img', {src: url, alt: '', loading: 'lazy', decoding: 'async'}), p.fotos.length > 1 && h('b', {}, String(p.fotos.length)));
   const el = h('button', {className: 'tile', onclick: () => ver(p.id), ariaLabel: `${p.modelo || p.categoria}, ${p.nf ? 'nota ' + p.nf : 'sem nota'}`},
     pic, h('strong', {className: p.nf ? '' : 'danger'}, p.nf ? 'NF ' + numNota(p.nf) : 'Sem nota'), p.obs && h('em', {}, p.obs));
   blocos.set(p.id, {vale: p.alterado, el, url}); return el;
 }
-const VAZIO = `<svg viewBox="0 0 420 270" role="img" aria-label="Caixa de produto em um fundo de estúdio"><rect width="420" height="270" fill="#ffb3a4"/><path d="M70 0h280v150q0 62 50 120H20q50-58 50-120z" fill="#ffd6cc"/><path d="M70 150q0 62-50 120h380q-50-58-50-120-20 40-140 40T70 150z" fill="#ffc6b9"/><path d="M118 226l200 0 40 14-210 8z" fill="#e58f82"/><path d="M130 104l92 20v112l-92-26z" fill="#b8123a"/><path d="M222 124l78-22v106l-78 28z" fill="#8c0c2c"/><path d="M130 104l80-20 90 18-78 22z" fill="#dc3a5e"/><path d="M166 95l88 19v24l-14 4v-24l-90-19z" fill="#fff" opacity=".85"/><path d="M144 150l50 12v38l-50-13z" fill="#fff"/><path d="M151 160v18m6-17v18m4-17v18m7-16v18m5-17v18m7-16v18m6-17v18" stroke="#2b1020" stroke-width="3"/></svg>`;
+const VAZIO = `<svg viewBox="0 0 420 270" role="img" aria-label="Caixa de produto em um fundo de estúdio"><rect width="420" height="270" fill="#aaa5ff"/><path d="M70 0h280v150q0 62 50 120H20q50-58 50-120z" fill="#d9d6ff"/><path d="M70 150q0 62-50 120h380q-50-58-50-120-20 40-140 40T70 150z" fill="#c5c1ff"/><path d="M118 226l200 0 40 14-210 8z" fill="#8a84e0"/><path d="M130 104l92 20v112l-92-26z" fill="#5137b1"/><path d="M222 124l78-22v106l-78 28z" fill="#3a2585"/><path d="M130 104l80-20 90 18-78 22z" fill="#7b6cf6"/><path d="M166 95l88 19v24l-14 4v-24l-90-19z" fill="#fff" opacity=".85"/><path d="M144 150l50 12v38l-50-13z" fill="#fff"/><path d="M151 160v18m6-17v18m4-17v18m7-16v18m5-17v18m7-16v18m6-17v18" stroke="#1c1533" stroke-width="3"/></svg>`;
 function listar() {
   if (!pronto) return;
   const nCat = conta(produtos.map(p => p.categoria)).sort((a, b) => cmp(a.nome, b.nome)), semNota = produtos.filter(p => !p.nf).length;
@@ -235,6 +237,7 @@ function listar() {
   if (!produtos.length) {
     const d = h('div', {className: 'empty'}); d.innerHTML = VAZIO;
     d.append(h('h2', {}, 'Nenhum produto ainda'), h('p', {}, 'Tire a primeira foto. Depois é só dizer a categoria, o modelo e a nota fiscal.'));
+    if (!TESTE) d.append(h('button', {onclick: () => location.href = './?teste'}, 'Ver com produtos de exemplo'));
     L.replaceChildren(d); return;
   }
   const vis = filtrados();
@@ -285,7 +288,7 @@ function grupo(cat, mod) {
     h('p', {}, `Excluir também apaga ${itens.length === 1 ? 'o produto' : 'os ' + itens.length + ' produtos'} e as fotos. Não dá para desfazer.`),
     h('button', {onclick: pe}, 'Cancelar'),
     !ehCat && mod && h('button', {onclick: tentar(async () => { await mudar('modelo', ''); avisar('Modelo removido. Os produtos continuam.'); })}, 'Tirar só o modelo'),
-    h('button', {className: 'main', onclick: tentar(async () => { await excluir(itens); $('grupo').close(); avisar(nProd(itens.length) + (itens.length === 1 ? ' excluído' : ' excluídos')); })}, `Excluir ${nProd(itens.length)}`)].filter(Boolean));
+    h('button', {className: 'perigo', onclick: tentar(async () => { await excluir(itens); $('grupo').close(); avisar(nProd(itens.length) + (itens.length === 1 ? ' excluído' : ' excluídos')); })}, `Excluir ${nProd(itens.length)}`)].filter(Boolean));
   pe(); $('grupo').showModal();
 }
 $('grupo-x').onclick = () => $('grupo').close();
@@ -312,7 +315,7 @@ function ver(id) {
     n > 0 && h('button', {onclick: async () => { const i = atual(), b = await lerFoto(p.fotos[i]); if (b) baixar(new Blob([b], {type: 'image/jpeg'}), nomeFoto(p, i).replaceAll('/', '-')); }}, 'Baixar foto'),
     h('button', {className: 'main', onclick: () => editar(p)}, 'Editar')].filter(Boolean));
   const perguntar = () => $('ver-f').replaceChildren(h('p', {}, 'Excluir este produto e as fotos? Não dá para desfazer.'), h('button', {onclick: pe}, 'Cancelar'),
-    h('button', {className: 'main', onclick: async () => { try { await excluir([p]); $('ver').close(); avisar('Produto excluído'); } catch (e) { pe(); avisar(motivo(e)); } }}, 'Excluir de vez'));
+    h('button', {className: 'perigo', onclick: async () => { try { await excluir([p]); $('ver').close(); avisar('Produto excluído'); } catch (e) { pe(); avisar(motivo(e)); } }}, 'Excluir de vez'));
   pe();
   if (!$('ver').open) $('ver').showModal();
 }
@@ -366,7 +369,7 @@ $('cop-zip').onclick = async () => {
       for (const [j, id] of p.fotos.entries()) { const f = await lerFoto(id); if (f) { const nome = 'fotos/' + nomeFoto(p, j); z.juntar(nome, f); fotos.push({id, arquivo: nome}); } }
       const {capa, ...resto} = p; dados.push({...resto, fotos});
     }
-    z.juntar('produtos.csv', planilha()); z.juntar('dados.json', JSON.stringify({app: 'fotos-de-produtos', versao: 1, produtos: dados}));
+    z.juntar('produtos.csv', planilha()); z.juntar('dados.json', JSON.stringify({app: APP, versao: 1, produtos: dados}));
     const blob = z.fechar();
     entregar(new File([blob], `produtos-${hoje()}.zip`, {type: 'application/zip'}), `Cópia pronta: ${nProd(lista.length)}, ${(blob.size / 1048576).toLocaleString('pt-BR', {maximumFractionDigits: 1})} MB.`);
   } catch { avisar('Não foi possível preparar a cópia. Tente de novo.'); }
@@ -378,7 +381,7 @@ $('in-copia').onchange = async e => {
   ocupado = true; const b = $('cop-abrir'); b.disabled = true; let novos = 0, trocados = 0;
   try {
     const z = await Zip.ler(arq), j = await z.abrir('dados.json'); if (!j) throw new Error('formato');
-    const d = JSON.parse(new TextDecoder().decode(j)); if (d.app !== 'fotos-de-produtos' || !Array.isArray(d.produtos)) throw new Error('formato');
+    const d = JSON.parse(new TextDecoder().decode(j)); if (d.app !== APP || !Array.isArray(d.produtos)) throw new Error('formato');
     const t = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     for (const [i, q] of d.produtos.entries()) {
       b.textContent = `Lendo ${i + 1} de ${d.produtos.length}…`;
@@ -399,7 +402,7 @@ $('in-copia').onchange = async e => {
 function mostrarLembrete() {
   const DIA = 864e5, ult = copia?.quando || '', pend = produtos.filter(p => p.alterado > ult);
   const base = ult || pend.reduce((m, p) => p.criado && p.criado < m ? p.criado : m, new Date().toISOString());
-  const dias = Math.floor((Date.now() - new Date(base)) / DIA), mostra = pend.length > 0 && (dias >= (ult ? 7 : 2) || pend.length >= 30);
+  const dias = Math.floor((Date.now() - new Date(base)) / DIA), mostra = !TESTE && pend.length > 0 && (dias >= (ult ? 7 : 2) || pend.length >= 30);
   $('lembrete').hidden = !mostra;
   if (mostra) $('lembrete-txt').textContent = `${pend.length === 1 ? '1 produto está' : pend.length + ' produtos estão'} só neste celular, sem cópia de segurança.`;
 }
@@ -412,7 +415,7 @@ function mostrarInstalar() {
   let nao = false; try { nao = !!localStorage.getItem('sem-instalar'); } catch {}
   // No iPhone, o app instalado tem dados separados do Safari: instale antes de cadastrar.
   const ios = iphone && !instalado && !produtos.length;
-  $('instalar').hidden = instalado || !(ios || convite && !nao);
+  $('instalar').hidden = TESTE || instalado || !(ios || convite && !nao);
   $('instalar-sim').hidden = $('instalar-nao').hidden = !convite;
   $('instalar-txt').textContent = ios ? 'Antes de começar: toque em Compartilhar e depois em Adicionar à Tela de Início. Use sempre por esse ícone, senão o iPhone pode apagar os produtos.' : 'Instale na tela inicial para abrir como um app, até sem internet.';
 }
@@ -423,8 +426,37 @@ $('instalar-nao').onclick = () => { try { localStorage.setItem('sem-instalar', '
 if (canal) canal.onmessage = () => carregar().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+/* ---------- Modo de teste ---------- */
+async function semear() {
+  $('lista').replaceChildren(h('p', {className: 'note', id: 'semeando'}, 'Preparando os produtos de exemplo…'));
+  if (!window.ExemplosProntos) await new Promise((ok, no) => document.head.append(h('script', {src: 'exemplos.js', onload: () => { window.ExemplosProntos = 1; ok(); }, onerror: no})));
+  const feitas = new Map(), agora = Date.now(), n = Exemplos.lista.length;
+  const foto = async d => { if (!feitas.has(d)) { const b = new Blob([Exemplos.svg(d)], {type: 'image/svg+xml'}); feitas.set(d, [await reduzir(b, 900, .87), await reduzir(b, 400, .8)]); } return feitas.get(d); };
+  const itens = [], fotos = [];
+  for (const [i, [categoria, modelo, nf, obs, ds]] of Exemplos.lista.entries()) {
+    const ids = [], des = ds.split(' '); let capa;
+    for (const [j, d] of des.entries()) { const [g, m] = await foto(d), id = `ex${i}-${j}`; ids.push(id); fotos.push([id, g]); capa ||= m; }
+    itens.push({id: 'exemplo' + String(i).padStart(2, '0'), categoria, modelo, nf, obs, fotos: ids, capa, criado: new Date(agora - (n - i) * 47 * 6e4).toISOString(), alterado: new Date(agora).toISOString()});
+  }
+  await tx(['produtos', 'fotos', 'meta'], 'readwrite', s => {
+    for (const l of ['produtos', 'fotos', 'meta']) s(l).clear();
+    for (const p of itens) s('produtos').put(p); for (const [k, v] of fotos) s('fotos').put(v, k); s('meta').put(1, 'semeado');
+  });
+}
+$('teste').hidden = !TESTE;
+$('teste-sair').onclick = () => location.href = './';
+$('teste-zerar').onclick = async () => {
+  $('teste-zerar').disabled = true; clearTimeout(tGuarda);
+  try { rasc = copia = filtro = null; busca = $('busca').value = ''; mostrarRascunho(); await semear(); for (const b of blocos.values()) URL.revokeObjectURL(b.url); blocos.clear(); await carregar(); mudou(); avisar('Exemplos recolocados'); }
+  catch (e) { avisar(motivo(e)); await carregar().catch(() => {}); }
+  $('teste-zerar').disabled = false;
+};
+// Quando sai versão nova, recarrega sozinho se ninguém estiver no meio de um cadastro.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!rasc && !ocupado && !document.querySelector('dialog[open]')) location.reload(); }, {once: true});
+
 (async () => {
   try {
+    if (TESTE && !await tx('meta', 'readonly', s => s('meta').get('semeado'))) await semear();
     const r = await tx('meta', 'readonly', s => s('meta').get('rascunho'));
     copia = await tx('meta', 'readonly', s => s('meta').get('copia')) || null;
     if (r && !rasc) { rasc = r; mostrarRascunho(); }

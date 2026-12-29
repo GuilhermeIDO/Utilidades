@@ -6,6 +6,8 @@ App de celular para fotografar produtos, separar por categoria e modelo e anotar
 - O botão **Cópias** gera um arquivo com fotos e planilha, que pode ser aberto em outro aparelho.
 - Funciona sem internet depois da primeira abertura.
 
+O endereço com `?teste` no fim abre o app com produtos de exemplo (`exemplos.js`), em um banco de dados separado.
+
 Site estático: publicar com GitHub Pages, ramo `main`, pasta raiz. Ao mudar um arquivo, aumente a versão de `CACHE` em `sw.js`.
 
 A fonte Figtree segue a licença em `figtree-LICENSE.txt`.
