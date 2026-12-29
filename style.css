@@ -89,17 +89,23 @@ dd button{margin-left:8px;font-size:15px}
 #aviso{position:fixed;inset:auto 16px 104px;margin:auto;width:fit-content;max-width:calc(100% - 32px);border:0;background:#1c1533;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 0 0 1px #ffffff40}
 
 /* Títulos editáveis, cópias e instalação */
-.cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:26px}
-.cab.m{margin:6px 0 4px}
-.cab h2,.cab h3{margin:0;flex:1}
-.cab button{flex:none;background:none;padding:0 4px;font-size:15px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.cab{display:flex;align-items:center;gap:12px;margin-top:30px}
+.cab.m{margin:10px 0 8px;gap:8px}
+.cab h2,.cab h3{margin:0}
+/* Botão visível pequeno; a área de toque (::after) continua grande */
+.cab button{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px 0 10px;border-radius:17px;font-size:15px;background:var(--card);color:var(--sel);transition:background .15s,color .15s}
+.cab button::after{content:'';position:absolute;inset:-5px}
+.cab.m button{width:32px;min-height:32px;padding:0;border-radius:50%}
+.cab.m button svg{width:15px;height:15px}
+.cab button:active{background:var(--sel);color:#fff}
+@media(hover:hover){.cab button:hover{background:var(--sel);color:#fff}}
+@media(prefers-reduced-motion:reduce){.cab button{transition:none}}
 .pilha{display:grid;gap:10px;margin-top:20px}
 .pilha h3{margin:0}.pilha p{color:var(--soft)}
 .pilha button{min-height:50px}
 .linha{display:flex;gap:8px}.linha button{flex:1}
 .bar{padding-top:calc(8px + env(safe-area-inset-top,0px))}
 header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
-.cab button{color:var(--sel)}
 #teste{background:var(--sel);color:#fff}
 #teste button{color:var(--ink)}
 #teste .main{background:#fff}

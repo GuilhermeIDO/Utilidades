@@ -11,6 +11,7 @@ const h = (tag, props = {}, ...kids) => {
   return e;
 };
 const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+const LAPIS = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/></svg>';
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const limpa = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const cmp = new Intl.Collator('pt-BR', {numeric: true, sensitivity: 'base'}).compare;
@@ -245,10 +246,10 @@ function listar() {
   vis.sort((a, b) => cmp(a.categoria, b.categoria) || !a.modelo - !b.modelo || cmp(a.modelo, b.modelo) || (a.criado < b.criado ? 1 : -1));
   const totais = new Map(); for (const p of vis) { const k = norm(p.categoria) + '|' + norm(p.modelo); totais.set(k, (totais.get(k) || 0) + 1); }
   const out = []; let cat, mod, grade;
-  const lapis = (nome, fn) => h('button', {onclick: fn, ariaLabel: 'Editar ou excluir ' + nome}, 'Editar');
+  const lapis = (nome, fn, texto) => { const b = h('button', {onclick: fn, ariaLabel: 'Editar ou excluir ' + nome, title: 'Editar ou excluir'}); b.innerHTML = LAPIS; if (texto) b.append(texto); return b; };
   for (const p of vis.slice(0, limite)) {
     const c = norm(p.categoria), m = c + '|' + norm(p.modelo);
-    if (c !== cat) { cat = c; out.push(h('div', {className: 'cab'}, h('h2', {}, p.categoria), lapis('categoria ' + p.categoria, () => grupo(p.categoria)))); }
+    if (c !== cat) { cat = c; out.push(h('div', {className: 'cab'}, h('h2', {}, p.categoria), lapis('categoria ' + p.categoria, () => grupo(p.categoria), 'Editar'))); }
     if (m !== mod) {
       mod = m; grade = h('div', {className: 'grid'});
       out.push(h('div', {className: 'cab m'}, h('h3', {}, p.modelo || 'Sem modelo', ' ', h('span', {}, String(totais.get(m)))), lapis('modelo ' + (p.modelo || 'sem nome'), () => grupo(p.categoria, p.modelo))), grade);
