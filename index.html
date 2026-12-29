@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fotos de produtos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffb3a4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#5d2342" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-title" content="Produtos">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="top"><h1>Produtos</h1><button id="copias">Cópias</button></div>
+  <input id="busca" type="search" placeholder="Buscar modelo, nota ou observação" aria-label="Buscar" autocomplete="off" enterkeyhint="search">
+</header>
+<div class="sticky"><div class="chips" id="filtros" role="group" aria-label="Filtrar por categoria" hidden></div></div>
+
+<main>
+  <div class="note" id="recado" role="alert" hidden></div>
+  <div class="note draft" id="instalar" hidden><p id="instalar-txt"></p><button id="instalar-nao" class="plain">Agora não</button><button id="instalar-sim" class="main">Instalar</button></div>
+  <div class="note draft" id="lembrete" hidden><p id="lembrete-txt"></p><button id="lembrete-sim" class="main">Fazer cópia</button></div>
+  <div class="note draft" id="rascunho" hidden>
+    <p id="rascunho-txt"></p>
+    <button id="descartar" class="plain danger">Descartar</button>
+    <button id="continuar" class="main">Continuar</button>
+  </div>
+  <div id="lista"></div>
+</main>
+
+<div id="barra"><div>
+  <button id="foto" class="main"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>Tirar foto</button>
+  <button id="galeria">Galeria</button>
+</div></div>
+
+<input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
+<input id="in-galeria" type="file" accept="image/*" multiple hidden>
+<input id="in-copia" type="file" accept=".zip,application/zip" hidden>
+
+<dialog id="form" aria-labelledby="form-t">
+  <div class="bar"><h2 id="form-t">Novo produto</h2><button id="form-x">Fechar</button></div>
+  <div class="body" id="form-b">
+    <div class="fotos" id="fotos"></div>
+    <div class="add"><button id="mais-foto">Tirar foto</button><button id="mais-galeria">Galeria</button></div>
+    <label for="categoria">Categoria</label>
+    <input id="categoria" autocomplete="off" autocapitalize="sentences" maxlength="80" placeholder="Ex.: Tênis">
+    <div class="chips sug" data-de="categoria"></div>
+    <label for="modelo">Modelo</label>
+    <input id="modelo" autocomplete="off" autocapitalize="sentences" maxlength="120" placeholder="Ex.: Runner branco 38">
+    <div class="chips sug" data-de="modelo"></div>
+    <label for="nf">Nota fiscal <span>(pode preencher depois)</span></label>
+    <input id="nf" autocomplete="off" inputmode="numeric" maxlength="60" placeholder="Número da nota">
+    <div class="chips sug" data-de="nf"></div>
+    <label for="obs">Observação <span>(opcional)</span></label>
+    <textarea id="obs" maxlength="2000" placeholder="Ex.: caixa amassada, falta etiqueta"></textarea>
+  </div>
+  <div class="foot">
+    <p id="form-e" class="erro" role="alert" hidden></p>
+    <button id="proximo">Salvar e próximo</button>
+    <button id="salvar" class="main">Salvar</button>
+  </div>
+</dialog>
+
+<dialog id="ver" aria-labelledby="ver-t">
+  <div class="bar"><h2 id="ver-t"></h2><button id="ver-x">Fechar</button></div>
+  <div class="body" id="ver-b"></div>
+  <div class="foot" id="ver-f"></div>
+</dialog>
+
+<dialog id="grupo" aria-labelledby="grupo-t">
+  <div class="bar"><h2 id="grupo-t"></h2><button id="grupo-x">Fechar</button></div>
+  <div class="body">
+    <label for="grupo-nome" id="grupo-l"></label>
+    <input id="grupo-nome" autocomplete="off" autocapitalize="sentences" maxlength="120">
+    <p id="grupo-info" style="margin-top:10px"></p>
+  </div>
+  <div class="foot" id="grupo-f"></div>
+</dialog>
+
+<dialog id="cop" aria-labelledby="cop-t">
+  <div class="bar"><h2 id="cop-t">Cópias e planilha</h2><button id="cop-x">Fechar</button></div>
+  <div class="body">
+    <p>Os produtos ficam só neste celular. Faça cópias para não perder o trabalho e para outra pessoa poder ver.</p>
+    <div class="pilha"><h3>Cópia de segurança</h3><p id="cop-ultima"></p><button id="cop-zip" class="main">Preparar cópia com fotos</button></div>
+    <div class="pilha"><h3>Planilha</h3><p>Lista para abrir no Excel, sem as fotos.</p><button id="cop-csv">Preparar planilha</button></div>
+    <div class="pilha"><h3>Receber uma cópia</h3><p>Junta os produtos da cópia com os que já estão aqui. Se o mesmo produto existir nos dois, fica a versão mais recente.</p><button id="cop-abrir">Abrir cópia</button></div>
+    <p id="cop-espaco" style="margin-top:24px;color:var(--soft)"></p>
+  </div>
+  <div class="foot" id="cop-f" hidden><p id="cop-pronto" role="status"></p><button id="cop-salvar">Salvar no celular</button><button id="cop-enviar" class="main">Enviar</button></div>
+</dialog>
+<div id="aviso" role="status" popover="manual"></div>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
