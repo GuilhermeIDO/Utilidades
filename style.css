@@ -114,3 +114,13 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 #sair{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:#1c1533cc}
 #sair>div{width:100%;max-width:400px;padding:22px;border-radius:18px;background:var(--bg)}
 #sair h2{margin:0 0 8px}#sair .linha{margin-top:20px}#sair button{min-height:52px;padding:0 10px}
+.sticky{display:flex;align-items:center;gap:8px}.sticky .chips{flex:1}
+#ver-cats{flex:none;display:flex;align-items:center;gap:7px;padding:0 14px 0 12px;border-radius:22px;background:var(--ink);color:#fff}
+.item{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}
+.item:last-child{border:0}
+.item .ir{flex:1;display:flex;align-items:center;gap:14px;padding:4px;border-radius:14px;background:none;text-align:left}
+.item .ir[aria-current]{background:var(--card)}
+.item .pic{flex:none;width:60px}.item .pic svg{width:26px;height:26px;color:var(--sel)}
+.item strong,.item small{display:block;overflow-wrap:anywhere}.item strong{font-size:18px;line-height:1.25}
+.item small{font-size:14px;font-weight:400;color:var(--soft)}
+.item .cab{margin:0}

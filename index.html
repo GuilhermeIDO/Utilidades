@@ -17,7 +17,7 @@
   <div class="top"><h1>Produtos</h1><button id="copias">Cópias</button></div>
   <input id="busca" type="search" placeholder="Buscar modelo, nota ou observação" aria-label="Buscar" autocomplete="off" enterkeyhint="search">
 </header>
-<div class="sticky"><div class="chips" id="filtros" role="group" aria-label="Filtrar por categoria" hidden></div></div>
+<div class="sticky"><button id="ver-cats" aria-haspopup="dialog" aria-label="Ver categorias em lista" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Lista</button><div class="chips" id="filtros" role="group" aria-label="Filtrar por categoria" hidden></div></div>
 
 <main>
   <div class="note" id="recado" role="alert" hidden></div>
@@ -69,6 +69,11 @@
   <div class="bar"><h2 id="ver-t"></h2><button id="ver-x">Fechar</button></div>
   <div class="body" id="ver-b"></div>
   <div class="foot" id="ver-f"></div>
+</dialog>
+
+<dialog id="cats" aria-labelledby="cats-t">
+  <div class="bar"><h2 id="cats-t">Categorias</h2><button id="cats-x">Fechar</button></div>
+  <div class="body" id="cats-b"></div>
 </dialog>
 
 <dialog id="grupo" aria-labelledby="grupo-t">

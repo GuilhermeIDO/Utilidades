@@ -60,7 +60,7 @@ let rasc = null, salvando = false, aberto = null;
 /* ---------- Tecla voltar ----------
    Cada passo vira uma entrada no histórico: {t: 'app', f: filtro, b: busca, n: limite, y: rolagem, d: janela aberta}.
    Embaixo de tudo fica {t: 'sair'}: chegar nela pela tecla voltar mostra a pergunta de fechar.          */
-const JANELAS = ['ver', 'form', 'grupo', 'cop'];
+const JANELAS = ['ver', 'form', 'grupo', 'cop', 'cats'];
 const inicio = () => ({t: 'app', f: null, b: '', n: 120, y: 0, d: null});
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const renomes = new Map();   // categoria renomeada: o passo antigo passa a apontar para o nome novo
@@ -86,6 +86,7 @@ function aplicar(s) {
   if (quer.k === 'ver') ver(quer.id);
   else if (quer.k === 'form') { if (rasc) { abrirForm(); mostrarRascunho(); } }
   else if (quer.k === 'grupo') { if (!rasc && produtos.some(p => norm(p.categoria) === norm(quer.cat))) grupo(quer.cat, quer.mod ?? undefined); }
+  else if (quer.k === 'cats') abrirCats();
   else abrirCopias();
 }
 function mostrarFiltro() { const f = $('filtros'), b = f.querySelector('[aria-pressed=true]'); if (b) f.scrollLeft = b.offsetLeft - f.offsetLeft - 40; }
@@ -275,14 +276,16 @@ function bloco(p) {
     pic, h('strong', {className: p.nf ? '' : 'danger'}, p.nf ? 'NF ' + numNota(p.nf) : 'Sem nota'), p.obs && h('em', {}, p.obs));
   blocos.set(p.id, {vale: p.alterado, el, url}); return el;
 }
+const lapis = (nome, fn, texto) => { const b = h('button', {onclick: fn, ariaLabel: 'Editar ou excluir ' + nome, title: 'Editar ou excluir'}); b.innerHTML = LAPIS; if (texto) b.append(texto); return b; };
 const VAZIO = `<svg viewBox="0 0 420 270" role="img" aria-label="Caixa de produto em um fundo de estúdio"><rect width="420" height="270" fill="#aaa5ff"/><path d="M70 0h280v150q0 62 50 120H20q50-58 50-120z" fill="#d9d6ff"/><path d="M70 150q0 62-50 120h380q-50-58-50-120-20 40-140 40T70 150z" fill="#c5c1ff"/><path d="M118 226l200 0 40 14-210 8z" fill="#8a84e0"/><path d="M130 104l92 20v112l-92-26z" fill="#5137b1"/><path d="M222 124l78-22v106l-78 28z" fill="#3a2585"/><path d="M130 104l80-20 90 18-78 22z" fill="#7b6cf6"/><path d="M166 95l88 19v24l-14 4v-24l-90-19z" fill="#fff" opacity=".85"/><path d="M144 150l50 12v38l-50-13z" fill="#fff"/><path d="M151 160v18m6-17v18m4-17v18m7-16v18m5-17v18m7-16v18m6-17v18" stroke="#1c1533" stroke-width="3"/></svg>`;
 function listar() {
   if (!pronto) return;
   const nCat = conta(produtos.map(p => p.categoria)).sort((a, b) => cmp(a.nome, b.nome)), semNota = produtos.filter(p => !p.nf).length;
   if (filtro === 'nf' ? !semNota : filtro && !nCat.some(c => 'c:' + c.k === filtro)) filtro = null;
-  const chip = (v, nome, n) => h('button', {ariaPressed: String(filtro === v), onclick: () => { if (filtro === v) return; passo({f: v, n: 120}); filtro = v; limite = 120; listar(); scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); }}, nome, h('small', {}, String(n)));
+  const chip = (v, nome, n) => h('button', {ariaPressed: String(filtro === v), onclick: () => filtrar(v)}, nome, h('small', {}, String(n)));
   const rolagem = $('filtros').scrollLeft;
-  $('filtros').hidden = !produtos.length;
+  $('filtros').hidden = $('ver-cats').hidden = !produtos.length;
+  if ($('cats').open) desenharCats();
   $('filtros').replaceChildren(...[chip(null, 'Todos', produtos.length), semNota && chip('nf', 'Sem nota', semNota), ...nCat.map(c => chip('c:' + c.k, c.nome, c.n))].filter(Boolean));
   $('filtros').scrollLeft = rolagem;
   mostrarLembrete(); mostrarInstalar();
@@ -298,7 +301,6 @@ function listar() {
   vis.sort((a, b) => cmp(a.categoria, b.categoria) || !a.modelo - !b.modelo || cmp(a.modelo, b.modelo) || (a.criado < b.criado ? 1 : -1));
   const totais = new Map(); for (const p of vis) { const k = norm(p.categoria) + '|' + norm(p.modelo); totais.set(k, (totais.get(k) || 0) + 1); }
   const out = []; let cat, mod, grade;
-  const lapis = (nome, fn, texto) => { const b = h('button', {onclick: fn, ariaLabel: 'Editar ou excluir ' + nome, title: 'Editar ou excluir'}); b.innerHTML = LAPIS; if (texto) b.append(texto); return b; };
   for (const p of vis.slice(0, limite)) {
     const c = norm(p.categoria), m = c + '|' + norm(p.modelo);
     if (c !== cat) { cat = c; out.push(h('div', {className: 'cab'}, h('h2', {}, p.categoria), lapis('categoria ' + p.categoria, () => grupo(p.categoria), 'Editar'))); }
@@ -316,6 +318,33 @@ $('busca').oninput = e => {
   if (!antes && busca) passo({b: busca, n: 120}); else history.replaceState({...history.state, b: busca, n: 120}, '');   // a busca inteira conta como um passo
   listar();
 };
+
+/* ---------- Categorias em lista ---------- */
+function filtrar(v) {
+  if (filtro === v) return;
+  passo({f: v, n: 120}); filtro = v; limite = 120; listar();
+  scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight));
+}
+function desenharCats() {
+  const semNota = produtos.filter(p => !p.nf).length, rol = $('cats-b').scrollTop;
+  const linha = (v, nome, texto, foto, editar) => {
+    const pic = h('span', {className: 'pic'}); foto ? pic.append(h('img', {src: foto, alt: ''})) : pic.innerHTML = $('ver-cats').querySelector('svg').outerHTML;
+    const b = h('button', {className: 'ir', onclick: () => { $('cats').close(); if (filtro === v) return; filtrar(v); mostrarFiltro(); }}, pic, h('span', {}, h('strong', {}, nome), h('small', {}, texto)));
+    if (filtro === v) b.setAttribute('aria-current', 'true');
+    return h('div', {className: 'item'}, b, editar && h('div', {className: 'cab m'}, lapis('categoria ' + nome, editar)));
+  };
+  $('cats-b').replaceChildren(...[
+    linha(null, 'Todos', nProd(produtos.length)), semNota && linha('nf', 'Sem nota', nProd(semNota) + ' para completar'),
+    ...conta(produtos.map(p => p.categoria)).sort((a, b) => cmp(a.nome, b.nome)).map(c => {
+      const ps = produtos.filter(p => norm(p.categoria) === c.k), capa = ps.find(p => p.capa); if (capa) bloco(capa);
+      const nm = conta(ps.map(p => p.modelo)).length;
+      return linha('c:' + c.k, c.nome, nProd(c.n) + (nm ? ', ' + quantos(nm, 'modelo', 'modelos') : ''), capa && blocos.get(capa.id).url, () => grupo(c.nome));
+    })].filter(Boolean));
+  $('cats-b').scrollTop = rol;
+}
+function abrirCats() { passo({d: {k: 'cats'}}); desenharCats(); if (!$('cats').open) $('cats').showModal(); }
+$('ver-cats').onclick = abrirCats;
+$('cats-x').onclick = () => $('cats').close();
 
 /* ---------- Editar ou excluir categoria e modelo ---------- */
 function grupo(cat, mod) {
