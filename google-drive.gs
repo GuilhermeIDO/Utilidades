@@ -13,6 +13,7 @@ function doPost(e) {
     if (d.acao === 'foto') guardarFoto(b, d);
     else if (d.acao === 'produto') guardarProduto(b, d.produto);
     else if (d.acao === 'excluir') excluirProduto(b, d.id);
+    if (d.acao === 'excluir' || d.acao === 'produto') apagarVazias(b.pasta);
     return responder({ok: true, pasta: b.pasta.getUrl()});
   } catch (x) {
     return responder({erro: /quota|storage|espa/i.test(String(x)) ? 'cheio' : 'falha', detalhe: String(x)});
@@ -42,7 +43,21 @@ function linhaDe(aba, chave) {
 }
 function subpasta(pai, nome) {
   const it = pai.getFoldersByName(nome);
-  return it.hasNext() ? it.next() : pai.createFolder(nome);
+  while (it.hasNext()) { const p = it.next(); if (!p.isTrashed()) return p; }
+  return pai.createFolder(nome);
+}
+const temAlgo = it => { while (it.hasNext()) if (!it.next().isTrashed()) return true; return false; };
+const vazia = p => !temAlgo(p.getFiles()) && !temAlgo(p.getFolders());
+// Manda para a lixeira as pastas de modelo e de categoria que ficaram sem nada.
+function apagarVazias(raiz) {
+  const cats = raiz.getFolders();
+  while (cats.hasNext()) {
+    const cat = cats.next();
+    if (cat.isTrashed() || cat.getName() === 'Recebidas') continue;
+    const modelos = cat.getFolders();
+    while (modelos.hasNext()) { const m = modelos.next(); if (!m.isTrashed() && vazia(m)) m.setTrashed(true); }
+    if (vazia(cat)) cat.setTrashed(true);
+  }
 }
 const limpo = (s, vazio) => String(s || '').replace(/[\/\\]/g, '-').trim().slice(0, 100) || vazio;
 const texto = s => { s = String(s || ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
