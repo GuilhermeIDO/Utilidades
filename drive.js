@@ -122,6 +122,12 @@ const Drive = (() => {
       };
       addEventListener('hashchange', () => { receber(); pintar(); });
       $('drive-agora').onclick = rodar;
+      // Para quando o Drive é trocado: marca tudo como não enviado. O script ignora fotos que já tem.
+      $('drive-tudo').onclick = async () => {
+        if (rodando) return api.avisar('Espere o envio atual terminar.');
+        for (const p of api.produtos()) await marcar(p.id, {enviado: null, noDrive: []});
+        api.avisar('Enviando tudo para o Drive'); rodar();
+      };
       $('drive-desligar').onclick = async () => { cfg = null; erro = ''; await api.tx('meta', 'readwrite', s => s('meta').delete('drive')); pintar(); };
       addEventListener('online', agendar);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) agendar(); });
