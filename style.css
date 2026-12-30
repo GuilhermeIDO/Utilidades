@@ -124,3 +124,6 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 .item strong,.item small{display:block;overflow-wrap:anywhere}.item strong{font-size:18px;line-height:1.25}
 .item small{font-size:14px;font-weight:400;color:var(--soft)}
 .item .cab{margin:0}
+#drive input{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit}
+#drive-pasta{color:var(--sel);font-weight:600}
+#drive-alerta{margin-top:16px}

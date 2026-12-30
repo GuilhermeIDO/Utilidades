@@ -21,6 +21,8 @@
 
 <main>
   <div class="note" id="recado" role="alert" hidden></div>
+  <div class="note draft" id="convite" hidden><p>Este link liga o app a um Google Drive: os produtos salvos neste celular, com as fotos, serão enviados para lá. Só ligue se recebeu de alguém de confiança.</p><button id="convite-nao" class="plain">Agora não</button><button id="convite-sim" class="main">Ligar</button></div>
+  <div class="note erro" id="drive-alerta" role="alert" hidden></div>
   <div class="note draft" id="teste" hidden><p>Modo de teste com produtos de exemplo. Pode mexer à vontade: nada aqui se mistura com os seus produtos.</p><button id="teste-zerar">Recomeçar</button><button id="teste-sair" class="main">Sair do teste</button></div>
   <div class="note draft" id="instalar" hidden><p id="instalar-txt"></p><button id="instalar-nao" class="plain">Agora não</button><button id="instalar-sim" class="main">Instalar</button></div>
   <div class="note draft" id="lembrete" hidden><p id="lembrete-txt"></p><button id="lembrete-sim" class="main">Fazer cópia</button></div>
@@ -90,6 +92,18 @@
   <div class="bar"><h2 id="cop-t">Cópias e planilha</h2><button id="cop-x">Fechar</button></div>
   <div class="body">
     <p>Os produtos ficam só neste celular. Faça cópias para não perder o trabalho e para outra pessoa poder ver.</p>
+    <div class="pilha" id="drive"><h3>Google Drive automático</h3>
+      <div class="pilha" id="drive-form" style="margin:0"><p>Cada produto salvo vai sozinho para o Drive. Depois de 30 dias, as fotos grandes saem do celular.</p>
+        <input id="drive-url" type="text" autocomplete="off" placeholder="Link do script ou link recebido" aria-label="Link do script ou link recebido">
+        <input id="drive-senha" type="password" autocomplete="off" placeholder="Senha combinada" aria-label="Senha combinada">
+        <button id="drive-ligar" class="main">Ligar Google Drive</button></div>
+      <div class="pilha" id="drive-ligado" style="margin:0" hidden><p id="drive-status" role="status"></p>
+        <a id="drive-pasta" target="_blank" rel="noopener">Abrir a pasta no Drive (só o dono do Drive)</a>
+        <button id="drive-link">Mandar link para outro celular</button>
+        <p>Quem tiver esse link consegue enviar para este Drive. Mande só para quem vai usar.</p>
+        <input id="drive-campo" readonly aria-label="Link para outro celular" hidden>
+        <div class="linha"><button id="drive-desligar">Desligar</button><button id="drive-agora" class="main">Enviar agora</button></div></div>
+    </div>
     <div class="pilha"><h3>Cópia de segurança</h3><p id="cop-ultima"></p><button id="cop-zip" class="main">Preparar cópia com fotos</button></div>
     <div class="pilha"><h3>Planilha</h3><p>Lista para abrir no Excel, sem as fotos.</p><button id="cop-csv">Preparar planilha</button></div>
     <div class="pilha"><h3>Receber uma cópia</h3><p>Junta os produtos da cópia com os que já estão aqui. Se o mesmo produto existir nos dois, fica a versão mais recente.</p><button id="cop-abrir">Abrir cópia</button></div>
@@ -103,6 +117,7 @@
 </div></div>
 <div id="aviso" role="status" popover="manual"></div>
 <script src="zip.js"></script>
+<script src="drive.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem internet. Produtos e fotos não passam por aqui.
-const CACHE = 'produtos-v5';
-const ARQS = ['./', 'style.css', 'zip.js', 'app.js', 'exemplos.js', 'figtree.woff2', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
+const CACHE = 'produtos-v6';
+const ARQS = ['./', 'style.css', 'zip.js', 'app.js', 'drive.js', 'exemplos.js', 'figtree.woff2', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS.map(a => new Request(a, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k.startsWith('produtos-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

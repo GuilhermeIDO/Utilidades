@@ -50,7 +50,7 @@ const tx = async (lojas, modo, fn) => {
 };
 const lerFoto = id => tx('fotos', 'readonly', s => s('fotos').get(id));
 const canal = window.BroadcastChannel ? new BroadcastChannel(APP) : null;
-const mudou = () => canal?.postMessage(1);
+const mudou = () => { canal?.postMessage(1); if (!TESTE) Drive.agendar(); };
 const motivo = e => /quota/i.test(e?.name + e?.message) ? 'O celular está sem espaço. Libere espaço e tente de novo.' : 'Não foi possível gravar no celular. Tente de novo.';
 
 let produtos = [], pronto = false, copia = null;
@@ -237,8 +237,9 @@ async function salvar(continua) {
   for (const b of ['salvar', 'proximo', 'mais-foto', 'mais-galeria']) $(b).disabled = true;
   try {
     const categoria = grafia(r.categoria, 'categoria', null, r.id), agora = new Date().toISOString();
-    const p = {id: r.id, categoria, modelo: grafia(r.modelo, 'modelo', categoria, r.id), nf: limpa(r.nf), obs: r.obs.trim(),
-      fotos: [...r.fotos], capa: await fazerCapa(r.fotos[0]), criado: r.criado || agora, alterado: agora};
+    const velho = produtos.find(q => q.id === r.id), capa = await fazerCapa(r.fotos[0]) || (velho?.fotos[0] === r.fotos[0] ? velho?.capa : null);
+    const p = {noDrive: velho?.noDrive, id: r.id, categoria, modelo: grafia(r.modelo, 'modelo', categoria, r.id), nf: limpa(r.nf), obs: r.obs.trim(),
+      fotos: [...r.fotos], capa, criado: r.criado || agora, alterado: agora};
     await tx(['produtos', 'fotos', 'meta'], 'readwrite', s => { s('produtos').put(p); for (const id of r.removidas) s('fotos').delete(id); s('meta').delete('rascunho'); });
     produtos = [p, ...produtos.filter(q => q.id !== p.id)]; ordenar(); mudou();
     navigator.storage?.persist?.().catch(() => {});   // pede ao navegador para não apagar os dados sozinho
@@ -253,6 +254,7 @@ $('salvar').onclick = () => salvar(false);
 $('proximo').onclick = () => salvar(true);
 
 async function excluir(lista) {
+  if (!TESTE) await Drive.excluir(lista.map(p => p.id));
   await tx(['produtos', 'fotos'], 'readwrite', s => { for (const p of lista) { s('produtos').delete(p.id); for (const f of p.fotos) s('fotos').delete(f); } });
   const ids = new Set(lista.map(p => p.id)); produtos = produtos.filter(p => !ids.has(p.id)); mudou(); listar();
 }
@@ -394,12 +396,13 @@ function ver(id) {
   fita.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); ir(d); } };
   const copiar = h('button', {onclick: async () => { try { await navigator.clipboard.writeText(p.nf); avisar('Nota copiada'); } catch { avisar('Não deu para copiar. Segure o dedo no número.'); } }}, 'Copiar');
   $('ver-b').replaceChildren(...[n > 0 && fita,
+    p.arquivado && h('p', {className: 'note'}, 'As fotos grandes deste produto estão no Google Drive.'),
     n > 1 && h('div', {className: 'nav'}, h('button', {onclick: () => ir(-1)}, 'Anterior'), cont, h('button', {onclick: () => ir(1)}, 'Próxima')),
     h('dl', {}, h('dt', {}, 'Categoria'), h('dd', {}, p.categoria), h('dt', {}, 'Modelo'), h('dd', {}, p.modelo || 'Não informado'),
       h('dt', {}, 'Nota fiscal'), p.nf ? h('dd', {}, p.nf, copiar) : h('dd', {className: 'danger'}, 'Sem nota'),
       h('dt', {}, 'Observação'), h('dd', {}, p.obs || 'Nenhuma'), h('dt', {}, 'Cadastrado em'), h('dd', {}, dataHora(p.criado) || 'Sem data'))].filter(Boolean));
   const pe = () => $('ver-f').replaceChildren(...[h('button', {className: 'danger', onclick: perguntar}, 'Excluir'),
-    n > 0 && h('button', {onclick: async () => { const i = atual(), b = await lerFoto(p.fotos[i]); if (b) baixar(new Blob([b], {type: 'image/jpeg'}), nomeFoto(p, i).replaceAll('/', '-')); }}, 'Baixar foto'),
+    n > 0 && h('button', {onclick: async () => { const i = atual(), b = await lerFoto(p.fotos[i]); if (b) baixar(new Blob([b], {type: 'image/jpeg'}), nomeFoto(p, i).replaceAll('/', '-')); else avisar('Esta foto está no Google Drive.'); }}, 'Baixar foto'),
     h('button', {className: 'main', onclick: () => editar(p)}, 'Editar')].filter(Boolean));
   const perguntar = () => $('ver-f').replaceChildren(h('p', {}, 'Excluir este produto e as fotos? Não dá para desfazer.'), h('button', {onclick: pe}, 'Cancelar'),
     h('button', {className: 'perigo', onclick: async () => { try { await excluir([p]); $('ver').close(); avisar('Produto excluído'); } catch (e) { pe(); avisar(motivo(e)); } }}, 'Excluir de vez'));
@@ -439,6 +442,7 @@ $('cop-enviar').onclick = async () => { try { await navigator.share({files: [arq
 const textoCopia = () => $('cop-ultima').textContent = copia ? 'Última cópia: ' + dataHora(copia.quando) + '.' : 'Nenhuma cópia feita ainda.';
 async function abrirCopias() {
   passo({d: {k: 'cop'}});
+  if (!TESTE) Drive.pintar();
   arquivo = null; $('cop-f').hidden = true; textoCopia();
   $('cop-zip').disabled = $('cop-csv').disabled = !produtos.length;
   if (!$('cop').open) $('cop').showModal();
@@ -456,7 +460,7 @@ $('cop-zip').onclick = async () => {
       b.textContent = `Preparando ${i + 1} de ${lista.length}…`;
       const fotos = [];
       for (const [j, id] of p.fotos.entries()) { const f = await lerFoto(id); if (f) { const nome = 'fotos/' + nomeFoto(p, j); z.juntar(nome, f); fotos.push({id, arquivo: nome}); } }
-      const {capa, ...resto} = p; dados.push({...resto, fotos});
+      const {capa, noDrive, enviado, arquivado, ...resto} = p; dados.push({...resto, fotos});
     }
     z.juntar('produtos.csv', planilha()); z.juntar('dados.json', JSON.stringify({app: APP, versao: 1, produtos: dados}));
     const blob = z.fechar();
@@ -491,7 +495,7 @@ $('in-copia').onchange = async e => {
 function mostrarLembrete() {
   const DIA = 864e5, ult = copia?.quando || '', pend = produtos.filter(p => p.alterado > ult);
   const base = ult || pend.reduce((m, p) => p.criado && p.criado < m ? p.criado : m, new Date().toISOString());
-  const dias = Math.floor((Date.now() - new Date(base)) / DIA), mostra = !TESTE && pend.length > 0 && (dias >= (ult ? 7 : 2) || pend.length >= 30);
+  const dias = Math.floor((Date.now() - new Date(base)) / DIA), mostra = !TESTE && !Drive.ligado && pend.length > 0 && (dias >= (ult ? 7 : 2) || pend.length >= 30);
   $('lembrete').hidden = !mostra;
   if (mostra) $('lembrete-txt').textContent = `${pend.length === 1 ? '1 produto está' : pend.length + ' produtos estão'} só neste celular, sem cópia de segurança.`;
 }
@@ -550,6 +554,8 @@ if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListene
     copia = await tx('meta', 'readonly', s => s('meta').get('copia')) || null;
     if (r && !rasc) { rasc = r; mostrarRascunho(); }
     await carregar();
+    if (!TESTE) await Drive.iniciar({tx, produtos: () => produtos, avisar, dataHora});
+    $('drive').hidden = TESTE;
     if (history.state?.t === 'app') aplicar(history.state); else history.replaceState({t: 'sair'}, '');
   } catch {
     $('barra').hidden = true; $('recado').hidden = false;
